@@ -13,6 +13,7 @@ export interface RecipeDraft {
   source_url: string;
   ingredients: string[];
   steps: string[];
+  tips?: string[];
 }
 
 export class ImportError extends Error {}
@@ -87,7 +88,12 @@ function instructions(value: any): string[] {
 
 /** Guess meal types from schema.org recipeCategory / keywords ("Main Course", "Dessert", ...). */
 function mealTypes(recipe: any): string[] {
-  const text = [recipe.recipeCategory, recipe.keywords].flat().filter(Boolean).join(' ').toLowerCase();
+  return mealTypesFromText([recipe.recipeCategory, recipe.keywords].flat().filter(Boolean).join(' '));
+}
+
+/** Map free text such as "Main Course, Side Dish" to meal types; defaults to dinner. */
+export function mealTypesFromText(raw: string): string[] {
+  const text = raw.toLowerCase();
   const found: string[] = [];
   if (/dinner|main|entr[ée]e|supper/.test(text)) found.push('dinner');
   if (/lunch/.test(text)) found.push('lunch');

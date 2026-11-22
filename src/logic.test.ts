@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { extractRecipe } from './importer';
 import { detectProtein, parseIngredient } from './ingredients';
+import { parseRecipeText } from './pdfImport';
 import { planWeek } from './planner';
 import { buildShoppingList } from './shopping';
 
@@ -74,4 +75,59 @@ test('extractRecipe reads schema.org JSON-LD', () => {
   assert.equal(r.cook_minutes, 65);
   assert.equal(r.image_url, 'https://example.com/img/chops.jpg');
   assert.deepEqual(r.steps, ['Sear.', 'Rest.']);
+});
+
+test('parseRecipeText reads a print-out with sections, groups and repeated ingredient lines', () => {
+  const text = [
+    '11/22/26, 11:56 AM Test Bake - Some Site',
+    'Test Bake',
+    'A cozy bake.',
+    'Course Side Dish',
+    'Prep Time 15 minutes',
+    'Cook Time 1 hour 5 minutes',
+    'Servings 6 people',
+    'Ingredients',
+    'Base',
+    '2 cups flour',
+    'non stick spray',
+    'Crumb Topping',
+    '½ cup butter melted',
+    'Instructions',
+    'Base',
+    '1. Preheat the oven to 350℉. Grease a pan with non stick spray and',
+    'set aside.',
+    'non stick spray',
+    '2. Mix the flour.',
+    '2 cups flour',
+    'Topping',
+    '1. Sprinkle butter on top.',
+    'https://example.com/print/test-bake 1/2',
+    'Notes',
+    'Use a glass pan if you',
+    'have one.',
+  ].join('\n');
+  const r = parseRecipeText(text);
+  assert.equal(r.title, 'Test Bake');
+  assert.equal(r.description, 'A cozy bake.');
+  assert.deepEqual(r.meal_types, ['side']);
+  assert.equal(r.servings, 6);
+  assert.equal(r.prep_minutes, 15);
+  assert.equal(r.cook_minutes, 65);
+  assert.equal(r.source_url, 'https://example.com/print/test-bake');
+  assert.deepEqual(r.ingredients, ['2 cups flour', 'non stick spray', '½ cup butter melted (crumb topping)']);
+  assert.deepEqual(r.steps, [
+    'Base: Preheat the oven to 350°F. Grease a pan with non stick spray and set aside.',
+    'Mix the flour.',
+    'Topping: Sprinkle butter on top.',
+  ]);
+  assert.deepEqual(r.tips, ['Use a glass pan if you have one.']);
+});
+
+test('parseRecipeText handles unnumbered directions and missing sections', () => {
+  const r = parseRecipeText('Quick Chili\nIngredients:\n• 1 lb ground beef\n• 1 can beans\nDirections:\nBrown the beef in a pot\nover medium heat.\nAdd beans and simmer.');
+  assert.equal(r.protein, 'beef');
+  assert.deepEqual(r.ingredients, ['1 lb ground beef', '1 can beans']);
+  assert.deepEqual(r.steps, ['Brown the beef in a pot over medium heat.', 'Add beans and simmer.']);
+  assert.throws(() => parseRecipeText('Just a letter\nwith no recipe in it.'), /Ingredients/);
+  assert.throws(() => parseRecipeText('\n\n'), /no readable text/);
 });

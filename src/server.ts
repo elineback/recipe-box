@@ -12,6 +12,10 @@ app.use('/api', (_req, res) => {
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if ((err as any)?.type === 'entity.too.large') {
+    res.status(413).json({ error: 'That file is too large (25 MB limit).' });
+    return;
+  }
   if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.message });
     return;

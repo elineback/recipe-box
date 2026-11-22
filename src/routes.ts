@@ -1,7 +1,8 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { pool } from './db';
 import { importRecipeFromUrl, ImportError } from './importer';
 import { cleanMealTypes, detectProtein, Ingredient, parseIngredient, PROTEINS } from './ingredients';
+import { importRecipeFromPdf } from './pdfImport';
 import { pickReplacement, planWeek } from './planner';
 import { buildShoppingList } from './shopping';
 
@@ -145,6 +146,22 @@ router.post('/import', async (req, res) => {
     throw err;
   }
 });
+
+/** Read a recipe from an uploaded PDF (sent as the raw request body) and return a draft to review. */
+router.post(
+  '/import/pdf',
+  express.raw({ type: ['application/pdf', 'application/octet-stream'], limit: '25mb' }),
+  async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) throw new HttpError(400, 'Choose a PDF file first.');
+    const fileName = typeof req.query.name === 'string' ? req.query.name : '';
+    try {
+      res.json(await importRecipeFromPdf(req.body, fileName));
+    } catch (err) {
+      if (err instanceof ImportError) throw new HttpError(422, err.message);
+      throw err;
+    }
+  },
+);
 
 // ---------- weekly plan ----------
 

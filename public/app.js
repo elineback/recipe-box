@@ -244,7 +244,7 @@ function startWizard(recipe, extra = {}) {
 async function renderAdd() {
   if (state.wizard) return renderWizard();
   main.innerHTML = `
-    <div class="page-head"><div><h1>Add a recipe</h1><p class="muted">Import one from the web or enter it yourself.</p></div></div>
+    <div class="page-head"><div><h1>Add a recipe</h1><p class="muted">Import one from the web or a PDF, or enter it yourself.</p></div></div>
     <div class="choices">
       <form class="panel" id="import-form">
         <div class="icon">🔗</div>
@@ -255,6 +255,15 @@ async function renderAdd() {
           <button class="btn primary" id="import-btn">Import</button>
         </div>
       </form>
+      <div class="panel">
+        <div class="icon">📄</div>
+        <h2>Upload a PDF</h2>
+        <p class="muted">Choose a recipe saved or printed as a PDF. It's read into the same review steps before saving.</p>
+        <label class="btn primary file-btn" id="pdf-btn">
+          <input type="file" id="pdf-file" accept="application/pdf,.pdf" />
+          <span>Choose PDF</span>
+        </label>
+      </div>
       <div class="panel">
         <div class="icon">✍️</div>
         <h2>Enter it manually</h2>
@@ -269,14 +278,50 @@ async function renderAdd() {
     btn.textContent = 'Importing…';
     try {
       const draft = await api('/import', { method: 'POST', body: { url: document.getElementById('import-url').value } });
-      startWizard({ ...draft, ingredientsText: draft.ingredients.join('\n'), stepsText: draft.steps.join('\n') }, { imported: true });
-      renderWizard();
+      startImportedDraft(draft);
     } catch (err) {
       toast(err.message, true);
       btn.disabled = false;
       btn.textContent = 'Import';
     }
   });
+  document.getElementById('pdf-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const label = document.querySelector('#pdf-btn span');
+    const input = e.target;
+    input.disabled = true;
+    label.textContent = 'Reading PDF…';
+    try {
+      const res = await fetch('/api/import/pdf?name=' + encodeURIComponent(file.name), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/pdf' },
+        body: file,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || 'Could not read that PDF.');
+      startImportedDraft(data);
+    } catch (err) {
+      toast(err.message, true);
+      input.disabled = false;
+      input.value = '';
+      label.textContent = 'Choose PDF';
+    }
+  });
+}
+
+/** Open a draft from a link or PDF import in the review wizard. */
+function startImportedDraft(draft) {
+  startWizard(
+    {
+      ...draft,
+      ingredientsText: draft.ingredients.join('\n'),
+      stepsText: draft.steps.join('\n'),
+      tipsText: (draft.tips || []).join('\n'),
+    },
+    { imported: true },
+  );
+  renderWizard();
 }
 
 function wizardStepHtml(w) {

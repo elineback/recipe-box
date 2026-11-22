@@ -2,7 +2,7 @@
 
 A recipe manager built with Node.js, TypeScript and PostgreSQL.
 
-- **Add recipes** by pasting a link (imports the page's recipe data) or with a step-by-step wizard
+- **Add recipes** by pasting a link (imports the page's recipe data), uploading a PDF, or with a step-by-step wizard
 - **Search** by name or ingredient and filter by protein
 - **Label recipes** as dinner, lunch, breakfast, side, appetizer, dessert, snack or drink (a recipe can have several)
 - **Plan a week of dinners** with one click — it only uses Dinner recipes and avoids the same protein on back-to-back nights
@@ -31,6 +31,7 @@ Then open http://localhost:3000. Starter recipes (dinners, sides and desserts) a
 | `src/server.ts` | Express app; serves the API and the web interface |
 | `src/routes.ts` | REST API for recipes, import, week plan and shopping list |
 | `src/importer.ts` | Reads schema.org recipe data (JSON-LD) from a web page |
+| `src/pdfImport.ts` | Reads a recipe from an uploaded PDF (title, details, ingredients, steps, notes) |
 | `src/ingredients.ts` | Parses "1 ½ cups flour" into amount / unit / name; detects the main protein |
 | `src/planner.ts` | Picks the week: no repeated recipe, no protein two nights running |
 | `src/shopping.ts` | Merges ingredients across recipes into a categorized list |
@@ -39,6 +40,9 @@ Then open http://localhost:3000. Starter recipes (dinners, sides and desserts) a
 
 URL import works with sites that publish standard recipe data, which most recipe sites do.
 If a site blocks automated requests or has no recipe data, use the manual wizard instead.
+
+PDF import works best with recipe-site print-outs that have "Ingredients" and "Instructions" headings.
+Scanned PDFs (pictures of pages) have no text to read, so use the manual wizard for those.
 
 ## Development without Docker
 
